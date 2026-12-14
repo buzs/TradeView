@@ -7,6 +7,6 @@ public interface TradeRerollScreen {
     /** Requests a reroll if the current villager allows it; returns whether a request was sent. */
     boolean tradeview$reroll();
 
-    /** Starts a configurable enchanted-book search on the server. */
-    void tradeview$find(Identifier enchantment, int level, int maxRerolls, int maxPrice, boolean minimumLevel);
+    /** Asks the server to reroll until an enchanted book with at least this level appears. */
+    void tradeview$find(Identifier enchantment, int level);
 }
