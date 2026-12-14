@@ -57,9 +57,9 @@ public abstract class VillagerMixin extends AbstractVillager implements PreviewV
                 // Vanilla's trade predicates receive THIS_ENTITY. Temporarily expose the
                 // target level during synchronous simulation, then restore it in finally.
                 setVillagerData(original.withLevel(targetLevel));
-                TradeSetPredictor.predictNextRound(serverLevel.getServer(), serverLevel,
-                    (Villager) (Object) this, tradeSetKey)
-                    .ifPresent(offers -> predicted.put(targetLevel, offers));
+                var offers = TradeSetPredictor.predictNextRound(serverLevel.getServer(), serverLevel,
+                    (Villager) (Object) this, tradeSetKey);
+                offers.ifPresent(value -> predicted.put(targetLevel, value));
             }
         } finally {
             setVillagerData(original);
