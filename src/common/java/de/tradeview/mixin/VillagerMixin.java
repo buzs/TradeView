@@ -59,7 +59,7 @@ public abstract class VillagerMixin extends AbstractVillager implements PreviewV
                 setVillagerData(original.withLevel(targetLevel));
                 var offers = TradeSetPredictor.predictNextRound(serverLevel.getServer(), serverLevel,
                     (Villager) (Object) this, tradeSetKey);
-                offers.ifPresent(value -> predicted.put(targetLevel, value));
+                if (offers.isPresent()) predicted.put(targetLevel, offers.get());
             }
         } finally {
             setVillagerData(original);
