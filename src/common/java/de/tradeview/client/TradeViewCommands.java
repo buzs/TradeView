@@ -21,10 +21,29 @@ public final class TradeViewCommands {
             .executes(context -> {
                 feedback.accept(context.getSource(), Component.literal(
                     "/tradepreview <on|off> | /tradepreview side <left|right> | /tradepreview config"
-                        + " | /tradepreview find <enchantment> [level] | /tradepreview find stop"));
+                        + " | /tradepreview predict <enchantment> [level] | /tradepreview predict stop"
+                        + " | /tradepreview find <enchantment> [level] (alias)"));
                 return 1;
             })
             .then(TradeViewCommands.<S>literal("find")
+                .then(TradeViewCommands.<S>literal("stop").executes(context -> {
+                    feedback.accept(context.getSource(), TradeFindClient.stop());
+                    return 1;
+                }))
+                .then(TradeViewCommands.<S, Holder.Reference<Enchantment>>argument("enchantment",
+                        ResourceArgument.resource(buildContext, Registries.ENCHANTMENT))
+                    .executes(context -> {
+                        // Without a level: level 1, which is also the only level of e.g. Mending.
+                        feedback.accept(context.getSource(), TradeFindClient.start(enchantment(context), 1));
+                        return 1;
+                    })
+                    .then(TradeViewCommands.<S, Integer>argument("level", IntegerArgumentType.integer(1, 255))
+                        .executes(context -> {
+                            feedback.accept(context.getSource(), TradeFindClient.start(enchantment(context),
+                                IntegerArgumentType.getInteger(context, "level")));
+                            return 1;
+                        }))))
+            .then(TradeViewCommands.<S>literal("predict")
                 .then(TradeViewCommands.<S>literal("stop").executes(context -> {
                     feedback.accept(context.getSource(), TradeFindClient.stop());
                     return 1;
