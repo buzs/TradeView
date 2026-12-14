@@ -34,6 +34,8 @@ public final class TradeFindServer {
         final Holder<Enchantment> enchantment;
         final TradeSet tradeSet;
         final RandomSource random;
+        final net.minecraft.resources.Identifier sequenceId;
+        final Optional<TradeSetPredictor.SequenceState> startingSequenceState;
         final int requestedLevel;
         final int maxRerolls;
         final int maxPrice;
@@ -41,13 +43,16 @@ public final class TradeFindServer {
         int rolls;
 
         Prediction(AbstractContainerMenu menu, Villager villager, Holder<Enchantment> enchantment,
-                   TradeSet tradeSet, RandomSource random, int requestedLevel,
+                   TradeSet tradeSet, RandomSource random, net.minecraft.resources.Identifier sequenceId,
+                   Optional<TradeSetPredictor.SequenceState> startingSequenceState, int requestedLevel,
                    int maxRerolls, int maxPrice, boolean minimumLevel) {
             this.menu = menu;
             this.villager = villager;
             this.enchantment = enchantment;
             this.tradeSet = tradeSet;
             this.random = random;
+            this.sequenceId = sequenceId;
+            this.startingSequenceState = startingSequenceState;
             this.requestedLevel = requestedLevel;
             this.maxRerolls = maxRerolls;
             this.maxPrice = maxPrice;
@@ -105,6 +110,8 @@ public final class TradeFindServer {
             return;
         }
 
+        Optional<TradeSetPredictor.SequenceState> startingSequenceState =
+            TradeSetPredictor.liveSequenceState(server, sequenceId.get());
         Optional<RandomSource> random = TradeSetPredictor.copySequence(server, sequenceId.get());
         if (random.isEmpty()) {
             player.sendSystemMessage(Component.translatable("tradeview.find.snapshotFailed"));
@@ -114,7 +121,8 @@ public final class TradeFindServer {
         int maxRerolls = Math.clamp(request.maxRerolls(), 1, HARD_MAX_REROLLS);
         int maxPrice = request.maxPrice() < 0 ? -1 : Math.clamp(request.maxPrice(), 1, 64);
         predictions.put(player, new Prediction(player.containerMenu, villager, holder, tradeSet.get(),
-            random.get(), request.level(), maxRerolls, maxPrice, request.minimumLevel()));
+            random.get(), sequenceId.get(), startingSequenceState, request.level(),
+            maxRerolls, maxPrice, request.minimumLevel()));
         player.sendSystemMessage(Component.translatable("tradeview.find.started",
             Enchantment.getFullname(holder, request.level())));
     }
@@ -132,6 +140,13 @@ public final class TradeFindServer {
 
             if (player.hasDisconnected()) {
                 it.remove();
+                continue;
+            }
+            if (!TradeSetPredictor.liveSequenceState(server, prediction.sequenceId)
+                .equals(prediction.startingSequenceState)) {
+                it.remove();
+                player.sendOverlayMessage(Component.empty());
+                player.sendSystemMessage(Component.translatable("tradeview.find.stale"));
                 continue;
             }
             if (player.containerMenu != prediction.menu || prediction.villager.isRemoved()
