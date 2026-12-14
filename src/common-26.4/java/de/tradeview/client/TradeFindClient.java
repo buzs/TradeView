@@ -42,6 +42,9 @@ public final class TradeFindClient {
     public static int maxRerolls() { return TradeViewConfig.finderMaxRerolls(); }
     public static int maxPrice() { return TradeViewConfig.finderMaxPrice(); }
     public static boolean minimumLevel() { return TradeViewConfig.finderMinimumLevel(); }
+    public static void setMinimumLevel(boolean value) {
+        TradeViewConfig.setFinderOptions(maxRerolls(), maxPrice(), value);
+    }
 
     public static void setMaxRerolls(int value) { TradeViewConfig.setFinderOptions(value, maxPrice(), minimumLevel()); }
     public static void setMaxPrice(int value) { TradeViewConfig.setFinderOptions(maxRerolls(), value, minimumLevel()); }
