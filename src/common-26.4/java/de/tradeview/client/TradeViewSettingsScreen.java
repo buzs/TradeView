@@ -78,7 +78,7 @@ public final class TradeViewSettingsScreen extends TradeViewConfigScreen {
         minimumLevelButton.setTooltip(Tooltip.create(Component.translatable("tradeview.find.settings.minimumLevel.hint")));
         Button saveFinder = addRenderableWidget(Button.builder(
             Component.translatable("tradeview.find.settings.apply"), button -> saveFinderSettings())
-            .bounds(width / 2 - 100, finderY + 73, 200, 20).build());
+            .bounds(width / 2 - 100, finderY + 84, 200, 20).build());
         saveFinder.setTooltip(Tooltip.create(Component.translatable("tradeview.find.settings.hint")));
         return finderY + 110;
     }
