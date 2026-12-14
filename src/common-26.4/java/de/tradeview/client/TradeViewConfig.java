@@ -23,6 +23,9 @@ public final class TradeViewConfig {
     private static boolean rerollEnabled = true;
     private static String autoTradeKey = "key.keyboard.t";
     private static String autoTradeModifier = "key.keyboard.left.shift";
+    private static int finderMaxRerolls = 1000;
+    private static int finderMaxPrice = -1;
+    private static boolean finderMinimumLevel = false;
 
     private TradeViewConfig() {}
 
@@ -57,9 +60,22 @@ public final class TradeViewConfig {
             rerollEnabled = Boolean.parseBoolean(properties.getProperty("rerollEnabled", "true"));
             autoTradeKey = properties.getProperty("autoTradeKey", "key.keyboard.t");
             autoTradeModifier = properties.getProperty("autoTradeModifier", "key.keyboard.left.shift");
+            finderMaxRerolls = Math.clamp(Integer.parseInt(properties.getProperty("finderMaxRerolls", "1000")), 1, 10000);
+            finderMaxPrice = Integer.parseInt(properties.getProperty("finderMaxPrice", "-1"));
+            finderMinimumLevel = Boolean.parseBoolean(properties.getProperty("finderMinimumLevel", "false"));
         } catch (IOException | IllegalArgumentException e) {
             LOGGER.error("Could not load TradeView settings from {}", file, e);
         }
+    }
+
+    public static synchronized int finderMaxRerolls() { return finderMaxRerolls; }
+    public static synchronized int finderMaxPrice() { return finderMaxPrice; }
+    public static synchronized boolean finderMinimumLevel() { return finderMinimumLevel; }
+    public static synchronized void setFinderOptions(int rolls, int price, boolean minimumLevel) {
+        finderMaxRerolls = Math.clamp(rolls, 1, 10000);
+        finderMaxPrice = price < 0 ? -1 : Math.clamp(price, 1, 64);
+        finderMinimumLevel = minimumLevel;
+        save();
     }
 
     public static synchronized boolean isEnabled() { return enabled; }
@@ -111,6 +127,9 @@ public final class TradeViewConfig {
         properties.setProperty("rerollEnabled", Boolean.toString(rerollEnabled));
         properties.setProperty("autoTradeKey", autoTradeKey);
         properties.setProperty("autoTradeModifier", autoTradeModifier);
+        properties.setProperty("finderMaxRerolls", Integer.toString(finderMaxRerolls));
+        properties.setProperty("finderMaxPrice", Integer.toString(finderMaxPrice));
+        properties.setProperty("finderMinimumLevel", Boolean.toString(finderMinimumLevel));
         Path temporary = null;
         try {
             Files.createDirectories(file.getParent());
