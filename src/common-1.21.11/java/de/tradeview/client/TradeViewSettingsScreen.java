@@ -25,7 +25,7 @@ public final class TradeViewSettingsScreen extends TradeViewConfigScreen {
 
     public TradeViewSettingsScreen(Screen parent) { super(parent); }
 
-    @Override protected int optionsTop() { return Math.max(40, height / 2 - 110); }
+    @Override protected int optionsTop() { return Math.max(24, height / 2 - 130); }
 
     @Override protected int addExtraOptions(int y) {
         hotkeyButton = addRenderableWidget(Button.builder(hotkeyLabel(), button -> {
@@ -52,10 +52,11 @@ public final class TradeViewSettingsScreen extends TradeViewConfigScreen {
         reroll.setTooltip(Tooltip.create(Component.translatable("tradeview.config.reroll.hint",
             TradeRerollHotkey.KEY.getTranslatedKeyMessage())));
 
-        int finderY = y + 125;
+        int finderY = y + 116;
         addRenderableWidget(net.minecraft.client.gui.components.StringWidget.builder(
             Component.translatable("tradeview.find.settings.title"), font)
             .bounds(width / 2 - 100, finderY, 200, 18).build());
+
         searchRolls = new EditBox(font, width / 2 - 100, finderY + 20, 95, 20,
             Component.translatable("tradeview.find.settings.maxRerolls"));
         searchRolls.setValue(Integer.toString(TradeFindClient.maxRerolls()));
@@ -71,7 +72,6 @@ public final class TradeViewSettingsScreen extends TradeViewConfigScreen {
         searchPrice.setHint(Component.translatable("tradeview.find.settings.maxPrice"));
 
         minimumLevelButton = addRenderableWidget(CycleButton.onOffBuilder(TradeFindClient.minimumLevel())
-            .displayOnlyValue().withInitialValue(TradeFindClient.minimumLevel())
             .create(width / 2 - 100, finderY + 47, 200, 20,
                 Component.translatable("tradeview.find.settings.minimumLevel"),
                 (button, value) -> TradeFindClient.setMinimumLevel(value)));
@@ -81,7 +81,7 @@ public final class TradeViewSettingsScreen extends TradeViewConfigScreen {
             Component.translatable("tradeview.find.settings.apply"), button -> saveFinderSettings())
             .bounds(width / 2 - 100, finderY + 73, 200, 20).build());
         saveFinder.setTooltip(Tooltip.create(Component.translatable("tradeview.find.settings.hint")));
-        return finderY + 102;
+        return finderY + 99;
     }
 
     private void saveFinderSettings() {
