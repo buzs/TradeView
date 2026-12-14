@@ -10,25 +10,28 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.world.item.enchantment.Enchantment;
 
-/** Client-side bridge for the configurable enchanted-book finder. */
+/**
+ * "/tradepreview find": remembers the wanted book until the next villager trade screen opens and then
+ * hands the search to the server, which rerolls the villager authoritatively.
+ */
 public final class TradeFindClient {
+    /** Real time, so a paused game or lag does not extend the wait. */
     static final long PENDING_TIMEOUT_NANOS = 60_000_000_000L;
-    private record Target(Identifier enchantment, int level, Component name, long expiresAt,
-                          int maxRerolls, int maxPrice, boolean minimumLevel) {}
+
+    private record Target(Identifier enchantment, int level, Component name, long expiresAt) {}
     private static Target pending;
-    
 
     private TradeFindClient() {}
 
+    /** Called by the loader after a screen was initialized. */
     public static void screenInitialized(Screen screen) {
-        if (pending == null || !(screen instanceof MerchantScreen)
-            || !(screen instanceof TradeRerollScreen trade)) return;
+        if (pending == null || !(screen instanceof MerchantScreen) || !(screen instanceof TradeRerollScreen trade)) return;
         Target target = pending;
         pending = null;
-        trade.tradeview$find(target.enchantment(), target.level(), target.maxRerolls(),
-            target.maxPrice(), target.minimumLevel());
+        trade.tradeview$find(target.enchantment(), target.level());
     }
 
+    /** Called by the loader at the end of each client tick. */
     public static void tick(Minecraft client) {
         Target target = pending;
         if (target == null || System.nanoTime() - target.expiresAt() < 0) return;
@@ -38,37 +41,31 @@ public final class TradeFindClient {
     }
 
     public static void disconnect() { pending = null; }
+
     public static boolean isPending() { return pending != null; }
-    public static int maxRerolls() { return TradeViewConfig.finderMaxRerolls(); }
-    public static int maxPrice() { return TradeViewConfig.finderMaxPrice(); }
-    public static boolean minimumLevel() { return TradeViewConfig.finderMinimumLevel(); }
-    public static void setMinimumLevel(boolean value) {
-        TradeViewConfig.setFinderOptions(maxRerolls(), maxPrice(), value);
+
+    /** Test hook: lets the pending search run into its timeout without waiting a real minute. */
+    public static void expirePendingForTest() {
+        if (pending != null) pending = new Target(pending.enchantment(), pending.level(), pending.name(), System.nanoTime());
     }
 
-    public static void setMaxRerolls(int value) { TradeViewConfig.setFinderOptions(value, maxPrice(), minimumLevel()); }
-    public static void setMaxPrice(int value) { TradeViewConfig.setFinderOptions(maxRerolls(), value, minimumLevel()); }
-    public static void setMinimumLevel(boolean value) { TradeViewConfig.setFinderOptions(maxRerolls(), maxPrice(), value); }
-
+    /** Returns the chat feedback for the command. */
     public static Component start(Holder.Reference<Enchantment> enchantment, int level) {
         if (!TradeViewConfig.isEnabled()) return Component.translatable("tradeview.find.disabled");
-        if (!TradeViewClientNetwork.canSend(TradeFindRequest.TYPE))
-            return Component.translatable("tradeview.find.unavailable");
+        if (!TradeViewClientNetwork.canSend(TradeFindRequest.TYPE)) return Component.translatable("tradeview.find.unavailable");
         int max = enchantment.value().getMaxLevel();
-        if (level > max)
-            return Component.translatable("tradeview.find.tooHigh", Enchantment.getFullname(enchantment, 1), max);
+        if (level > max) return Component.translatable("tradeview.find.tooHigh", Enchantment.getFullname(enchantment, 1), max);
         Component name = Enchantment.getFullname(enchantment, level);
-        pending = new Target(enchantment.key().identifier(), level, name,
-            System.nanoTime() + PENDING_TIMEOUT_NANOS, maxRerolls(), maxPrice(), minimumLevel());
+        pending = new Target(enchantment.key().identifier(), level, name, System.nanoTime() + PENDING_TIMEOUT_NANOS);
         Component message = Component.translatable("tradeview.find.pending", name);
+        // Only a hint: other mods may still sell books with enchantments outside the vanilla tag.
         return enchantment.is(EnchantmentTags.TRADEABLE) ? message
             : message.copy().append("\n").append(Component.translatable("tradeview.find.notTradeable", name));
     }
 
     public static Component stop() {
         pending = null;
-        if (TradeViewClientNetwork.canSend(TradeFindRequest.TYPE))
-            TradeViewClientNetwork.send(TradeFindRequest.stop());
+        if (TradeViewClientNetwork.canSend(TradeFindRequest.TYPE)) TradeViewClientNetwork.send(TradeFindRequest.stop());
         return Component.translatable("tradeview.find.cancelled");
     }
 }
