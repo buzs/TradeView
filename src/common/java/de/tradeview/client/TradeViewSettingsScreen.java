@@ -55,20 +55,27 @@ public final class TradeViewSettingsScreen extends TradeViewConfigScreen {
         addRenderableWidget(net.minecraft.client.gui.components.StringWidget.builder(
             Component.translatable("tradeview.find.settings.title"), font)
             .bounds(width / 2 - 100, finderY, 200, 18).build());
-        searchRolls = new EditBox(font, width / 2 - 100, finderY + 20, 95, 20,
+        addRenderableWidget(net.minecraft.client.gui.components.StringWidget.builder(
+            Component.translatable("tradeview.find.settings.maxRerolls"), font)
+            .bounds(width / 2 - 100, finderY + 20, 95, 12).build());
+        addRenderableWidget(net.minecraft.client.gui.components.StringWidget.builder(
+            Component.translatable("tradeview.find.settings.maxPrice"), font)
+            .bounds(width / 2 + 5, finderY + 20, 95, 12).build());
+
+        searchRolls = new EditBox(font, width / 2 - 100, finderY + 34, 95, 20,
             Component.translatable("tradeview.find.settings.maxRerolls"));
         searchRolls.setValue(Integer.toString(TradeFindClient.maxRerolls()));
         searchRolls.setFilter(value -> value.isEmpty() || value.matches("\\d{1,5}"));
         addRenderableWidget(searchRolls);
         searchRolls.setHint(Component.translatable("tradeview.find.settings.maxRerolls"));
-        searchPrice = new EditBox(font, width / 2 + 5, finderY + 20, 95, 20,
+        searchPrice = new EditBox(font, width / 2 + 5, finderY + 34, 95, 20,
             Component.translatable("tradeview.find.settings.maxPrice"));
         searchPrice.setValue(TradeFindClient.maxPrice() < 0 ? "" : Integer.toString(TradeFindClient.maxPrice()));
         searchPrice.setFilter(value -> value.isEmpty() || value.matches("\\d{1,2}"));
         addRenderableWidget(searchPrice);
         searchPrice.setHint(Component.translatable("tradeview.find.settings.maxPrice"));
         minimumLevelButton = addRenderableWidget(CycleButton.onOffBuilder(TradeFindClient.minimumLevel())
-            .create(width / 2 - 100, finderY + 47, 200, 20,
+            .create(width / 2 - 100, finderY + 58, 200, 20,
                 Component.translatable("tradeview.find.settings.minimumLevel"),
                 (button, value) -> TradeFindClient.setMinimumLevel(value)));
         minimumLevelButton.setTooltip(Tooltip.create(Component.translatable("tradeview.find.settings.minimumLevel.hint")));
@@ -76,7 +83,7 @@ public final class TradeViewSettingsScreen extends TradeViewConfigScreen {
             Component.translatable("tradeview.find.settings.apply"), button -> saveFinderSettings())
             .bounds(width / 2 - 100, finderY + 73, 200, 20).build());
         saveFinder.setTooltip(Tooltip.create(Component.translatable("tradeview.find.settings.hint")));
-        return finderY + 99;
+        return finderY + 110;
     }
 
     private void saveFinderSettings() {
