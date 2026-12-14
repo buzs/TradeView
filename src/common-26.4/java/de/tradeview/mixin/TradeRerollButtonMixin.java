@@ -51,9 +51,12 @@ public abstract class TradeRerollButtonMixin extends AbstractContainerScreen<Mer
         return true;
     }
 
-    @Override public void tradeview$find(Identifier enchantment, int level) {
+    @Override public void tradeview$find(Identifier enchantment, int level, int maxRerolls,
+                                         int maxPrice, boolean minimumLevel) {
+        if (!TradeViewClientNetwork.canSend(TradeFindRequest.TYPE)) return;
         tradeview$resetSelection();
-        TradeViewClientNetwork.send(new TradeFindRequest(menu.containerId, enchantment, level));
+        TradeViewClientNetwork.send(new TradeFindRequest(menu.containerId, enchantment, level,
+            maxRerolls, maxPrice, minimumLevel));
     }
 
     @Unique private void tradeview$resetSelection() {
