@@ -81,8 +81,7 @@ public final class TradeViewSettingsScreen extends TradeViewConfigScreen {
         if (!searchPrice.getValue().isBlank()) {
             try { price = Integer.parseInt(searchPrice.getValue()); } catch (NumberFormatException ignored) { price = -1; }
         }
-        TradeFindClient.setMaxRerolls(rolls); TradeFindClient.setMaxPrice(price);
-        TradeFindClient.setMinimumLevel(minimumLevelButton.getValue());
+        TradeViewConfig.setFinderOptions(rolls, price, minimumLevelButton.getValue());
         searchRolls.setValue(Integer.toString(TradeFindClient.maxRerolls()));
         searchPrice.setValue(TradeFindClient.maxPrice() < 0 ? "" : Integer.toString(TradeFindClient.maxPrice()));
     }
