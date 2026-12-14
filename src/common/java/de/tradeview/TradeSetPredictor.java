@@ -42,6 +42,20 @@ public final class TradeSetPredictor {
 
     private TradeSetPredictor() {}
 
+    /** Reads the live sequence's position without creating or advancing it. */
+    public static Optional<SequenceState> liveSequenceState(MinecraftServer server, Identifier sequenceId) {
+        RandomSequences live = server.getRandomSequences();
+        RandomSequence current = ((RandomSequencesAccessor) live).tradeview$getSequences().get(sequenceId);
+        if (current == null) return Optional.empty();
+
+        XoroshiroRandomSource source = ((RandomSequenceAccessor) current).tradeview$getSource();
+        var generator = ((XoroshiroRandomSourceAccessor) source).tradeview$getGenerator();
+        var state = (Xoroshiro128PlusPlusAccessor) generator;
+        return Optional.of(new SequenceState(state.tradeview$getSeedLo(), state.tradeview$getSeedHi()));
+    }
+
+    public record SequenceState(long lo, long hi) {}
+
     /**
      * Copies one named sequence at its current position. If the sequence has not yet
      * been created, it is initialized in an isolated RandomSequences instance using
