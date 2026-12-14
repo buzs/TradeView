@@ -42,13 +42,29 @@ public final class TradeSetPredictor {
 
     private TradeSetPredictor() {}
 
-    /** Reads the live sequence's position without creating or advancing it. */
+    /**
+     * Reads the live sequence's position without creating or advancing it. If the
+     * sequence does not exist yet, derive its initial position in an isolated copy.
+     */
     public static Optional<SequenceState> liveSequenceState(MinecraftServer server, Identifier sequenceId) {
         RandomSequences live = server.getRandomSequences();
         RandomSequence current = ((RandomSequencesAccessor) live).tradeview$getSequences().get(sequenceId);
-        if (current == null) return Optional.empty();
+        if (current != null) return sequenceState(current);
 
-        XoroshiroRandomSource source = ((RandomSequenceAccessor) current).tradeview$getSource();
+        RandomSequences isolated = new RandomSequences();
+        RandomSequencesAccessor liveAccess = (RandomSequencesAccessor) live;
+        isolated.setSeedDefaults(
+            liveAccess.tradeview$getSalt(),
+            liveAccess.tradeview$includesWorldSeed(),
+            liveAccess.tradeview$includesSequenceId()
+        );
+        isolated.get(sequenceId, server.getWorldGenSettings().options().seed());
+        RandomSequence initial = ((RandomSequencesAccessor) isolated).tradeview$getSequences().get(sequenceId);
+        return initial == null ? Optional.empty() : sequenceState(initial);
+    }
+
+    private static Optional<SequenceState> sequenceState(RandomSequence sequence) {
+        XoroshiroRandomSource source = ((RandomSequenceAccessor) sequence).tradeview$getSource();
         var generator = ((XoroshiroRandomSourceAccessor) source).tradeview$getGenerator();
         var state = (Xoroshiro128PlusPlusAccessor) generator;
         return Optional.of(new SequenceState(state.tradeview$getSeedLo(), state.tradeview$getSeedHi()));
