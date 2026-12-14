@@ -34,7 +34,6 @@ public abstract class TradeRerollButtonMixin extends AbstractContainerScreen<Mer
     private void tradeview$addReroll(CallbackInfo ci) {
         Component tooltip = Component.translatable("tradeview.reroll.tooltip",
             TradeRerollHotkey.KEY.getTranslatedKeyMessage());
-        // The symbol is drawn separately: vanilla's 2px label margin would clip it in such a small button.
         tradeview$reroll = addRenderableWidget(Button.builder(Component.empty(), button -> tradeview$reroll())
             .bounds(leftPos + 80, topPos + 3, 13, 13)
             .tooltip(Tooltip.create(tooltip))
@@ -44,20 +43,21 @@ public abstract class TradeRerollButtonMixin extends AbstractContainerScreen<Mer
 
     @Override public boolean tradeview$reroll() {
         if (!tradeview$canReroll()) return false;
-        // The rerolled list may be shorter than the current selection.
         shopItem = 0;
         scrollOff = 0;
         TradeViewClientNetwork.send(new TradeRerollRequest(menu.containerId));
         return true;
     }
 
-    @Override public void tradeview$find(Identifier enchantment, int level) {
+    @Override public void tradeview$find(Identifier enchantment, int level, int maxRerolls,
+                                         int maxPrice, boolean minimumLevel) {
+        if (!TradeViewClientNetwork.canSend(TradeFindRequest.TYPE)) return;
         shopItem = 0;
         scrollOff = 0;
-        TradeViewClientNetwork.send(new TradeFindRequest(menu.containerId, enchantment, level));
+        TradeViewClientNetwork.send(new TradeFindRequest(menu.containerId, enchantment, level,
+            maxRerolls, maxPrice, minimumLevel));
     }
 
-    // The client only mirrors the server's rule to hide the button; the server re-checks every request.
     @Unique private boolean tradeview$canReroll() {
         var offers = menu.getOffers();
         return TradeViewConfig.isEnabled() && TradeViewConfig.isRerollEnabled()
@@ -68,7 +68,6 @@ public abstract class TradeRerollButtonMixin extends AbstractContainerScreen<Mer
 
     @Inject(method = "renderBg", at = @At("HEAD"))
     private void tradeview$updateReroll(GuiGraphics graphics, float delta, int mouseX, int mouseY, CallbackInfo ci) {
-        // A reroll that arrives later (e.g. at the end of a find search) may leave fewer offers than selected.
         if (shopItem >= menu.getOffers().size()) shopItem = 0;
         if (tradeview$reroll == null) return;
         tradeview$reroll.visible = tradeview$canReroll();
