@@ -46,9 +46,11 @@
   "tradeview.hint": "Reserved offers · Scroll for more levels. Base prices before reputation, demand or curing discounts.",
   "tradeview.find.settings.title": "Enchanted book search",
   "tradeview.find.settings.maxRerolls": "Max rolls",
-  "tradeview.find.settings.maxPrice": "Max emeralds",
+  "tradeview.find.settings.maxPrice": "Max price (emeralds)",
   "tradeview.find.settings.minimumLevel": "Allow higher levels: %s",
   "tradeview.find.settings.minimumLevel.hint": "When enabled, a requested level also matches any higher level. When disabled, the level must match exactly.",
   "tradeview.find.settings.apply": "Save search settings",
-  "tradeview.find.settings.hint": "Empty max price means any price. Settings apply to the next search."
+  "tradeview.find.settings.hint": "Settings apply to the next search. The search changes the villager's offers; it is not a read-only preview.",
+  "tradeview.find.settings.maxRerolls.hint": "Stops the search after this many rerolls. Allowed range: 1–10,000.",
+  "tradeview.find.settings.maxPrice.hint": "Compares the base emerald cost before reputation, demand or curing discounts. Leave empty for any price."
 }
