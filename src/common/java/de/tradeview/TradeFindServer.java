@@ -11,164 +11,193 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.item.trading.TradeSet;
 
-/** Configurable enchanted-book search. Work is spread over server ticks with a time budget. */
+/**
+ * Read-only enchanted-book prediction. Every job advances an isolated copy of the
+ * villager profession's named random sequence; it never rerolls or writes to a villager.
+ */
 public final class TradeFindServer {
     static final int HARD_MAX_REROLLS = 10000;
-    static final int MAX_REROLLS_WITHOUT_BOOKS = 200;
-    static final int MAX_REROLLS_WITHOUT_ENCHANTMENT = 1000;
-    private static final long BUDGET_NANOS = 10_000_000L;
+    private static final long BUDGET_NANOS = 8_000_000L;
 
-    private static final class Search {
+    private static final class Prediction {
         final AbstractContainerMenu menu;
         final Villager villager;
         final Holder<Enchantment> enchantment;
-        final int level;
+        final TradeSet tradeSet;
+        final RandomSource random;
+        final int requestedLevel;
         final int maxRerolls;
         final int maxPrice;
         final boolean minimumLevel;
-        int rerolls;
-        int withoutBooks;
-        boolean sawBook;
-        boolean sawEnchantment;
+        int rolls;
 
-        Search(AbstractContainerMenu menu, Villager villager, Holder<Enchantment> enchantment,
-               int level, int maxRerolls, int maxPrice, boolean minimumLevel) {
+        Prediction(AbstractContainerMenu menu, Villager villager, Holder<Enchantment> enchantment,
+                   TradeSet tradeSet, RandomSource random, int requestedLevel,
+                   int maxRerolls, int maxPrice, boolean minimumLevel) {
             this.menu = menu;
             this.villager = villager;
             this.enchantment = enchantment;
-            this.level = level;
+            this.tradeSet = tradeSet;
+            this.random = random;
+            this.requestedLevel = requestedLevel;
             this.maxRerolls = maxRerolls;
             this.maxPrice = maxPrice;
             this.minimumLevel = minimumLevel;
         }
     }
 
-    record Match(int bookLevel, int merchantLevel, int price, boolean preview) {}
+    private record Match(int bookLevel, int price) {}
 
-    private static final Map<ServerPlayer, Search> searches = new WeakHashMap<>();
+    private static final Map<ServerPlayer, Prediction> predictions = new WeakHashMap<>();
 
     private TradeFindServer() {}
 
     public static void request(MinecraftServer server, ServerPlayer player, TradeFindRequest request) {
         if (request.level() <= 0) {
-            if (searches.remove(player) != null)
+            if (predictions.remove(player) != null)
                 player.sendSystemMessage(Component.translatable("tradeview.find.cancelled"));
             return;
         }
+
         Villager villager = TradeRerollServer.trader(player, request.containerId());
         if (villager == null) return;
-        Optional<? extends Holder<Enchantment>> enchantment = server.registryAccess()
-            .lookupOrThrow(Registries.ENCHANTMENT)
-            .get(ResourceKey.create(Registries.ENCHANTMENT, request.enchantment()));
+
+        Optional<? extends Holder<Enchantment>> enchantment =
+            server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .get(ResourceKey.create(Registries.ENCHANTMENT, request.enchantment()));
         if (enchantment.isEmpty()) {
             player.sendSystemMessage(Component.translatable("tradeview.find.unknown", request.enchantment().toString()));
             return;
         }
+
         Holder<Enchantment> holder = enchantment.get();
         if (request.level() > holder.value().getMaxLevel()) {
             player.sendSystemMessage(Component.translatable("tradeview.find.tooHigh",
                 Enchantment.getFullname(holder, 1), holder.value().getMaxLevel()));
             return;
         }
+
+        var data = villager.getVillagerData();
+        ResourceKey<TradeSet> tradeSetKey = data.profession().value().getTrades(data.level());
+        if (tradeSetKey == null) {
+            player.sendSystemMessage(Component.translatable("tradeview.find.noTradeSet"));
+            return;
+        }
+
+        Optional<TradeSet> tradeSet = TradeSetPredictor.getTradeSet(server, tradeSetKey);
+        if (tradeSet.isEmpty()) {
+            player.sendSystemMessage(Component.translatable("tradeview.find.noTradeSet"));
+            return;
+        }
+
+        Optional<net.minecraft.resources.Identifier> sequenceId = tradeSet.get().randomSequence();
+        if (sequenceId.isEmpty()) {
+            player.sendSystemMessage(Component.translatable("tradeview.find.notDeterministic"));
+            return;
+        }
+
+        Optional<RandomSource> random = TradeSetPredictor.copySequence(server, sequenceId.get());
+        if (random.isEmpty()) {
+            player.sendSystemMessage(Component.translatable("tradeview.find.snapshotFailed"));
+            return;
+        }
+
         int maxRerolls = Math.clamp(request.maxRerolls(), 1, HARD_MAX_REROLLS);
         int maxPrice = request.maxPrice() < 0 ? -1 : Math.clamp(request.maxPrice(), 1, 64);
-        searches.put(player, new Search(player.containerMenu, villager, holder, request.level(),
-            maxRerolls, maxPrice, request.minimumLevel()));
-        player.sendSystemMessage(Component.translatable("tradeview.find.started", name(holder, request.level())));
+        predictions.put(player, new Prediction(player.containerMenu, villager, holder, tradeSet.get(),
+            random.get(), request.level(), maxRerolls, maxPrice, request.minimumLevel()));
+        player.sendSystemMessage(Component.translatable("tradeview.find.started",
+            Enchantment.getFullname(holder, request.level())));
     }
 
-    public static void disconnect(ServerPlayer player) { searches.remove(player); }
-    public static void stop() { searches.clear(); }
+    public static void disconnect(ServerPlayer player) { predictions.remove(player); }
+    public static void stop() { predictions.clear(); }
 
     public static void tick(MinecraftServer server) {
-        if (searches.isEmpty()) return;
-        for (Iterator<Map.Entry<ServerPlayer, Search>> it = searches.entrySet().iterator(); it.hasNext();) {
+        if (predictions.isEmpty()) return;
+
+        for (Iterator<Map.Entry<ServerPlayer, Prediction>> it = predictions.entrySet().iterator(); it.hasNext();) {
             var entry = it.next();
             ServerPlayer player = entry.getKey();
-            Search search = entry.getValue();
-            if (player.hasDisconnected()) { it.remove(); continue; }
-            Component result = step(player, search, System.nanoTime() + BUDGET_NANOS);
-            if (result == null) {
-                if (server.getTickCount() % 10 == 0)
-                    player.sendOverlayMessage(Component.translatable("tradeview.find.progress",
-                        name(search.enchantment, search.level), search.rerolls, search.maxRerolls));
+            Prediction prediction = entry.getValue();
+
+            if (player.hasDisconnected()) {
+                it.remove();
                 continue;
             }
+            if (player.containerMenu != prediction.menu || prediction.villager.isRemoved()
+                || prediction.villager.getTradingPlayer() != player) {
+                it.remove();
+                player.sendOverlayMessage(Component.empty());
+                player.sendSystemMessage(Component.translatable("tradeview.find.closed",
+                    Enchantment.getFullname(prediction.enchantment, prediction.requestedLevel)));
+                continue;
+            }
+
+            Component result = step(server, prediction, System.nanoTime() + BUDGET_NANOS);
+            if (result == null) {
+                if (server.getTickCount() % 10 == 0) {
+                    player.sendOverlayMessage(Component.translatable("tradeview.find.progress",
+                        Enchantment.getFullname(prediction.enchantment, prediction.requestedLevel),
+                        prediction.rolls, prediction.maxRerolls));
+                }
+                continue;
+            }
+
             it.remove();
-            if (search.rerolls > 0 && player.containerMenu == search.menu)
-                TradeRerollServer.sync(player, search.villager);
             player.sendOverlayMessage(Component.empty());
             player.sendSystemMessage(result);
         }
     }
 
-    private static Component step(ServerPlayer player, Search search, long deadline) {
-        Villager villager = search.villager;
+    /** Returns null while more isolated simulation work remains. */
+    private static Component step(MinecraftServer server, Prediction prediction, long deadline) {
         while (true) {
-            if (player.containerMenu != search.menu || villager.isRemoved() || villager.getTradingPlayer() != player)
-                return Component.translatable("tradeview.find.closed", name(search.enchantment, search.level));
-            search.sawBook = false;
-            Match match = locate(villager, search);
-            if (match != null) return found(search, match);
-            search.withoutBooks = search.sawBook ? 0 : search.withoutBooks + 1;
-            if (search.withoutBooks >= MAX_REROLLS_WITHOUT_BOOKS)
-                return Component.translatable("tradeview.find.noBooks", search.rerolls);
-            if (!search.sawEnchantment && search.rerolls >= MAX_REROLLS_WITHOUT_ENCHANTMENT)
-                return Component.translatable("tradeview.find.neverOffered",
-                    Enchantment.getFullname(search.enchantment, 1), search.rerolls);
-            if (search.rerolls >= search.maxRerolls)
-                return Component.translatable("tradeview.find.limit", name(search.enchantment, search.level), search.rerolls);
-            if (!TradeRerollServer.canReroll(villager))
-                return Component.translatable(search.rerolls == 0
-                    ? "tradeview.find.notRerollable" : "tradeview.find.cancelled");
             if (System.nanoTime() > deadline) return null;
-            TradeRerollServer.reroll(villager);
-            search.rerolls++;
+
+            Optional<MerchantOffers> offers = TradeSetPredictor.simulateRound(
+                (net.minecraft.server.level.ServerLevel) prediction.villager.level(),
+                prediction.villager, prediction.tradeSet, prediction.random);
+            if (offers.isEmpty()) {
+                return Component.translatable("tradeview.find.simulationUnsupported",
+                    Enchantment.getFullname(prediction.enchantment, prediction.requestedLevel));
+            }
+
+            prediction.rolls++;
+            Match match = locate(offers.get(), prediction);
+            if (match != null) {
+                return Component.translatable("tradeview.find.predicted",
+                    Enchantment.getFullname(prediction.enchantment, match.bookLevel()),
+                    prediction.rolls, match.price());
+            }
+            if (prediction.rolls >= prediction.maxRerolls) {
+                return Component.translatable("tradeview.find.limit",
+                    Enchantment.getFullname(prediction.enchantment, prediction.requestedLevel),
+                    prediction.maxRerolls);
+            }
         }
     }
 
-    private static Component found(Search search, Match match) {
-        Component book = Enchantment.getFullname(search.enchantment, match.bookLevel());
-        return match.preview()
-            ? Component.translatable("tradeview.find.found.preview", book, search.rerolls,
-                match.price(), Component.translatable("merchant.level." + match.merchantLevel()))
-            : Component.translatable("tradeview.find.found.current", book, search.rerolls, match.price());
-    }
-
-    static Match locate(Villager villager, Search search) {
-        Match current = matchIn(villager.getOffers(), search, villager.getVillagerData().level(), false);
-        if (current != null) return current;
-        if (villager.getVillagerData().level() >= 5) return null;
-        for (var entry : ((PreviewVillager) villager).tradeview$preview().entrySet()) {
-            Match future = matchIn(entry.getValue(), search, entry.getKey(), true);
-            if (future != null) return future;
-        }
-        return null;
-    }
-
-    private static Match matchIn(MerchantOffers offers, Search search, int merchantLevel, boolean preview) {
+    private static Match locate(MerchantOffers offers, Prediction prediction) {
         for (MerchantOffer offer : offers) {
-            if (!offer.getResult().is(Items.ENCHANTED_BOOK) || ReliableRemoverCompat.isBlocked(offer)) continue;
-            search.sawBook = true;
+            if (!offer.getResult().is(Items.ENCHANTED_BOOK)) continue;
             var stored = offer.getResult().get(DataComponents.STORED_ENCHANTMENTS);
-            int found = stored == null ? 0 : stored.getLevel(search.enchantment);
-            if (found > 0) search.sawEnchantment = true;
-            boolean levelMatches = search.minimumLevel ? found >= search.level : found == search.level;
+            int found = stored == null ? 0 : stored.getLevel(prediction.enchantment);
+            boolean levelMatches = prediction.minimumLevel
+                ? found >= prediction.requestedLevel : found == prediction.requestedLevel;
             int price = offer.getBaseCostA().getCount();
-            if (levelMatches && found > 0 && (search.maxPrice < 0 || price <= search.maxPrice))
-                return new Match(found, merchantLevel, price, preview);
+            if (found > 0 && levelMatches && (prediction.maxPrice < 0 || price <= prediction.maxPrice))
+                return new Match(found, price);
         }
         return null;
-    }
-
-    private static Component name(Holder<Enchantment> enchantment, int level) {
-        return Enchantment.getFullname(enchantment, level);
     }
 }
