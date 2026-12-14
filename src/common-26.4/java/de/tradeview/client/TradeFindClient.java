@@ -41,13 +41,13 @@ public final class TradeFindClient {
 
     public static void disconnect() { pending = null; }
     public static boolean isPending() { return pending != null; }
-    public static int maxRerolls() { return maxRerolls; }
-    public static int maxPrice() { return maxPrice; }
-    public static boolean minimumLevel() { return minimumLevel; }
+    public static int maxRerolls() { return TradeViewConfig.finderMaxRerolls(); }
+    public static int maxPrice() { return TradeViewConfig.finderMaxPrice(); }
+    public static boolean minimumLevel() { return TradeViewConfig.finderMinimumLevel(); }
 
-    public static void setMaxRerolls(int value) { maxRerolls = Math.clamp(value, 1, 10000); }
-    public static void setMaxPrice(int value) { maxPrice = value < 0 ? -1 : Math.clamp(value, 1, 64); }
-    public static void setMinimumLevel(boolean value) { minimumLevel = value; }
+    public static void setMaxRerolls(int value) { TradeViewConfig.setFinderOptions(value, maxPrice(), minimumLevel()); }
+    public static void setMaxPrice(int value) { TradeViewConfig.setFinderOptions(maxRerolls(), value, minimumLevel()); }
+    public static void setMinimumLevel(boolean value) { TradeViewConfig.setFinderOptions(maxRerolls(), maxPrice(), value); }
 
     public static Component start(Holder.Reference<Enchantment> enchantment, int level) {
         if (!TradeViewConfig.isEnabled()) return Component.translatable("tradeview.find.disabled");
@@ -58,7 +58,7 @@ public final class TradeFindClient {
             return Component.translatable("tradeview.find.tooHigh", Enchantment.getFullname(enchantment, 1), max);
         Component name = Enchantment.getFullname(enchantment, level);
         pending = new Target(enchantment.key().identifier(), level, name,
-            System.nanoTime() + PENDING_TIMEOUT_NANOS, maxRerolls, maxPrice, minimumLevel);
+            System.nanoTime() + PENDING_TIMEOUT_NANOS, maxRerolls(), maxPrice(), minimumLevel());
         Component message = Component.translatable("tradeview.find.pending", name);
         return enchantment.is(EnchantmentTags.TRADEABLE) ? message
             : message.copy().append("\n").append(Component.translatable("tradeview.find.notTradeable", name));
