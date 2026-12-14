@@ -41,6 +41,9 @@ public final class TradeFindClient {
     public static int maxRerolls() { return TradeViewConfig.finderMaxRerolls(); }
     public static int maxPrice() { return TradeViewConfig.finderMaxPrice(); }
     public static boolean minimumLevel() { return TradeViewConfig.finderMinimumLevel(); }
+    public static void setMinimumLevel(boolean value) {
+        TradeViewConfig.setFinderOptions(maxRerolls(), maxPrice(), value);
+    }
 
     public static Component start(Holder.Reference<Enchantment> enchantment, int level) {
         if (!TradeViewConfig.isEnabled()) return Component.translatable("tradeview.find.disabled");
