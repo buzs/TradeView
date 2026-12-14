@@ -43,7 +43,7 @@ public final class TradeViewCommands {
                                 IntegerArgumentType.getInteger(context, "level")));
                             return 1;
                         }))))
-            .then(TradeViewCommands.<S>literal("find")
+            .then(TradeViewCommands.<S>literal("predict")
                 .then(TradeViewCommands.<S>literal("stop").executes(context -> {
                     feedback.accept(context.getSource(), TradeFindClient.stop());
                     return 1;
