@@ -13,7 +13,8 @@ import net.minecraft.world.item.enchantment.Enchantment;
 /** Client-side command and request bridge for the configurable trade finder. */
 public final class TradeFindClient {
     static final long PENDING_TIMEOUT_NANOS = 60_000_000_000L;
-    private record Target(Identifier enchantment, int level, Component name, long expiresAt,\n                         int maxRerolls, int maxPrice, boolean minimumLevel) {}
+    private record Target(Identifier enchantment, int level, Component name, long expiresAt,
+                         int maxRerolls, int maxPrice, boolean minimumLevel) {}
     private static Target pending;
     private static int maxRerolls = 1000;
     private static int maxPrice = -1;
