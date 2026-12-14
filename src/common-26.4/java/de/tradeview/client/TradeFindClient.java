@@ -16,9 +16,7 @@ public final class TradeFindClient {
     private record Target(Identifier enchantment, int level, Component name, long expiresAt,
                           int maxRerolls, int maxPrice, boolean minimumLevel) {}
     private static Target pending;
-    private static int maxRerolls = 1000;
-    private static int maxPrice = -1;
-    private static boolean minimumLevel;
+    
 
     private TradeFindClient() {}
 
