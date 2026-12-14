@@ -57,5 +57,6 @@
   "tradeview.find.noTradeSet": "This villager profession and level do not expose a data-driven trade set to predict.",
   "tradeview.find.notDeterministic": "This trade set does not use a named deterministic random sequence, so an exact forecast is unavailable.",
   "tradeview.find.snapshotFailed": "Could not snapshot the trade sequence. No prediction was run and the live sequence was not advanced.",
-  "tradeview.find.simulationUnsupported": "This trade set could not be simulated safely (for example, its offer predicates rejected too many picks). No game state was changed."
+  "tradeview.find.simulationUnsupported": "This trade set could not be simulated safely (for example, its offer predicates rejected too many picks). No game state was changed.",
+  "tradeview.find.stale": "Prediction cancelled: another villager advanced the shared trade sequence while the forecast was running. Run it again for a fresh snapshot. No offers were changed."
 }
