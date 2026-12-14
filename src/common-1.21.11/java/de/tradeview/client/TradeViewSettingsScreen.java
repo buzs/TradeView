@@ -70,6 +70,7 @@ public final class TradeViewSettingsScreen extends TradeViewConfigScreen {
         searchRolls.setFilter(value -> value.isEmpty() || value.matches("\\d{1,5}"));
         addRenderableWidget(searchRolls);
         searchRolls.setHint(Component.translatable("tradeview.find.settings.maxRerolls"));
+        searchRolls.setTooltip(Tooltip.create(Component.translatable("tradeview.find.settings.maxRerolls.hint")));
 
         searchPrice = new EditBox(font, width / 2 + 5, finderY + 34, 95, 20,
             Component.translatable("tradeview.find.settings.maxPrice"));
@@ -77,6 +78,7 @@ public final class TradeViewSettingsScreen extends TradeViewConfigScreen {
         searchPrice.setFilter(value -> value.isEmpty() || value.matches("\\d{1,2}"));
         addRenderableWidget(searchPrice);
         searchPrice.setHint(Component.translatable("tradeview.find.settings.maxPrice"));
+        searchPrice.setTooltip(Tooltip.create(Component.translatable("tradeview.find.settings.maxPrice.hint")));
 
         minimumLevelButton = addRenderableWidget(CycleButton.onOffBuilder(TradeFindClient.minimumLevel())
             .create(width / 2 - 100, finderY + 58, 200, 20,
