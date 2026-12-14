@@ -74,6 +74,18 @@ public final class TradeSetPredictor {
         return Optional.of(isolated.get(sequenceId, server.getWorldGenSettings().options().seed()));
     }
 
+
+    /** Simulates the next round for a profession-level trade set without advancing its live sequence. */
+    public static Optional<MerchantOffers> predictNextRound(
+        MinecraftServer server, ServerLevel level, Villager villager, ResourceKey<TradeSet> tradeSetKey
+    ) {
+        Optional<TradeSet> tradeSet = getTradeSet(server, tradeSetKey);
+        if (tradeSet.isEmpty() || tradeSet.get().randomSequence().isEmpty()) return Optional.empty();
+        Optional<RandomSource> random = copySequence(server, tradeSet.get().randomSequence().get());
+        if (random.isEmpty()) return Optional.empty();
+        return simulateRound(level, villager, tradeSet.get(), random.get());
+    }
+
     /** Generates one future trade-set round using the supplied isolated random stream. */
     public static Optional<MerchantOffers> simulateRound(
         ServerLevel level, Villager villager, TradeSet tradeSet, RandomSource random
