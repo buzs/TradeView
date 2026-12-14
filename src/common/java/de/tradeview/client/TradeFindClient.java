@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.world.item.enchantment.Enchantment;
 
-/** Client-side bridge for the configurable enchanted-book finder. */
+/** Client-side bridge for the read-only enchanted-book forecast. */
 public final class TradeFindClient {
     static final long PENDING_TIMEOUT_NANOS = 60_000_000_000L;
     private record Target(Identifier enchantment, int level, Component name, long expiresAt,
