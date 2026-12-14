@@ -61,7 +61,8 @@ public final class TradeViewConfig {
             autoTradeKey = properties.getProperty("autoTradeKey", "key.keyboard.t");
             autoTradeModifier = properties.getProperty("autoTradeModifier", "key.keyboard.left.shift");
             finderMaxRerolls = Math.clamp(Integer.parseInt(properties.getProperty("finderMaxRerolls", "1000")), 1, 10000);
-            finderMaxPrice = Integer.parseInt(properties.getProperty("finderMaxPrice", "-1"));
+            int configuredMaxPrice = Integer.parseInt(properties.getProperty("finderMaxPrice", "-1"));
+            finderMaxPrice = configuredMaxPrice < 0 ? -1 : Math.clamp(configuredMaxPrice, 1, 64);
             finderMinimumLevel = Boolean.parseBoolean(properties.getProperty("finderMinimumLevel", "false"));
         } catch (IOException | IllegalArgumentException e) {
             LOGGER.error("Could not load TradeView settings from {}", file, e);
