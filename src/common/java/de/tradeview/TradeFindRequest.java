@@ -5,7 +5,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-/** Starts a configurable search in the open trade screen; a level of 0 stops the running search. */
+/** Requests a read-only trade forecast; a level of 0 cancels a pending or active forecast. */
 public record TradeFindRequest(int containerId, Identifier enchantment, int level,
                                int maxRerolls, int maxPrice, boolean minimumLevel) implements CustomPacketPayload {
     public static final Type<TradeFindRequest> TYPE =
